@@ -10,6 +10,11 @@
         <null>NO</null>
     </column>
     <column>
+        <name>idempresa</name>
+        <type>integer</type>
+        <null>YES</null>
+    </column>
+    <column>
         <name>codcustomer</name>
         <type>character varying(10)</type>
         <null>NO</null>
@@ -127,6 +132,10 @@
     <constraint>
         <name>service_renewals_pkey</name>
         <type>PRIMARY KEY (id)</type>
+    </constraint>
+    <constraint>
+        <name>ca_service_renewals_empresas</name>
+        <type>FOREIGN KEY (idempresa) REFERENCES empresas (idempresa) ON UPDATE CASCADE</type>
     </constraint>
     <constraint>
         <name>ca_service_renewals_customers</name>

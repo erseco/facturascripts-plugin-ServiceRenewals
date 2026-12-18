@@ -1,0 +1,29 @@
+{
+    "version": 1,
+    "models": {
+        "ServiceRenewal": "company",
+        "ServiceRenewalProfile": "shared",
+        "ServiceRenewalCycle": {
+            "parent": "ServiceRenewal",
+            "key": "service_renewal_id"
+        },
+        "ServiceRenewalNotification": {
+            "parent": "ServiceRenewalCycle",
+            "key": "cycle_id"
+        }
+    },
+    "controllers": {
+        "ServiceRenewalsDashboard": "company",
+        "ServiceRenewalsConfig": "admin"
+    },
+    "actions": {
+        "EditServiceRenewal": [
+            "generate-quote",
+            "send-quote-email",
+            "confirm-renewal",
+            "suspend-renewal",
+            "reactivate-renewal",
+            "cancel-renewal"
+        ]
+    }
+}

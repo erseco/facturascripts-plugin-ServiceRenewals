@@ -108,7 +108,7 @@ final class RenewalProcessor
             Tools::log()->error('service-renewal-cycle-failed', ['%id%' => (string)$renewal->id]);
             return;
         }
-        if (false === in_array($cycle->status, ServiceRenewalCycle::OPEN_STATUSES, true)) {
+        if (!$cycle->canProcess() || false === in_array($cycle->status, ServiceRenewalCycle::OPEN_STATUSES, true)) {
             return;
         }
         $stats['cycles']++;
@@ -211,21 +211,18 @@ final class RenewalProcessor
     {
         $renewal = $cycle->getRenewal();
         $skipStatuses = [ServiceRenewal::STATUS_CANCELLED, ServiceRenewal::STATUS_SUSPENDED];
-        if (empty($renewal->id) || in_array($renewal->status, $skipStatuses, true)) {
+        if (!$cycle->canProcess() || in_array($renewal->status, $skipStatuses, true)) {
             return;
         }
 
         // detección de la factura
         if (empty($cycle->invoice_id) && !empty($cycle->quote_id)) {
-            $invoiceId = DocumentTransformationFinder::findInvoiceForQuote(
-                (int)$cycle->quote_id,
-                $cycle->documentModel()
-            );
-            if (null === $invoiceId) {
+            $invoice = $cycle->resolveInvoice();
+            if (null === $invoice) {
                 return;
             }
 
-            $cycle->invoice_id = $invoiceId;
+            $cycle->invoice_id = $invoice->idfactura;
             $cycle->invoice_detected_at = Tools::dateTime();
             $cycle->status = ServiceRenewalCycle::STATUS_INVOICED;
             if (false === $cycle->save()) {
@@ -268,7 +265,7 @@ final class RenewalProcessor
         ]);
 
         foreach ($failed as $notification) {
-            if (empty($notification->recipient)) {
+            if (empty($notification->recipient) || !$notification->getCycle()->canProcess()) {
                 continue;
             }
             if ($this->notificationService->enqueue($notification)) {

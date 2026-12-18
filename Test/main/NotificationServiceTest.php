@@ -156,6 +156,19 @@ final class NotificationServiceTest extends TestCase
         $this->assertGreaterThan(0, filesize($path), 'The regenerated PDF must not be empty');
     }
 
+    public function testMailUsesTheOwnerInsteadOfTheInstallationDefault(): void
+    {
+        $company = $this->makeCompany();
+        [$renewal, $cycle] = $this->makeRenewalScenario('owner@example.com', (int)$company->idempresa);
+        $notification = (new NotificationService())->createReminderNotification($renewal, $cycle, 1);
+        self::assertNotNull($notification);
+        $this->cleanup[] = $notification;
+        $build = new ReflectionMethod(SendServiceRenewalMailWorker::class, 'buildMail');
+        $mail = $build->invoke(new SendServiceRenewalMailWorker(), $notification);
+        self::assertSame((int)$company->idempresa, (int)$mail->empresa->idempresa);
+        self::assertSame($company->nombrecorto, $mail->fromName);
+    }
+
     public function testEmailOverrideTakesPriority(): void
     {
         [$renewal, $cycle, $quote] = $this->makeQuoteScenario('billing@example.com');
@@ -485,12 +498,15 @@ final class NotificationServiceTest extends TestCase
     }
 
     /** @return array{0: ServiceRenewal, 1: \FacturaScripts\Plugins\ServiceRenewals\Model\ServiceRenewalCycle} */
-    private function makeRenewalScenario(string $email): array
+    private function makeRenewalScenario(string $email, ?int $company = null): array
     {
         $customer = $this->makeCustomer('Mail Test Customer', $email);
         $product = $this->makeServiceProduct('Mail test product', 30.0);
 
         $renewal = new ServiceRenewal();
+        if (null !== $company) {
+            $renewal->idempresa = $company;
+        }
         $renewal->codcustomer = $customer->codcliente;
         $renewal->idproduct = $product->idproducto;
         $renewal->service_identifier = 'mail-' . substr(uniqid('', true), -8) . '.example.com';

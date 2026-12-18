@@ -23,6 +23,7 @@ namespace FacturaScripts\Plugins\ServiceRenewals\Lib;
 use DateTimeImmutable;
 use FacturaScripts\Core\Base\DataBase;
 use FacturaScripts\Core\DataSrc\Almacenes;
+use FacturaScripts\Core\DataSrc\FormasPago;
 use FacturaScripts\Core\DataSrc\Series;
 use FacturaScripts\Core\Lib\Calculator;
 use FacturaScripts\Core\Model\Base\SalesDocument;
@@ -51,6 +52,13 @@ final class QuoteGenerator
      */
     public function generate(ServiceRenewal $renewal, ServiceRenewalCycle $cycle): ?SalesDocument
     {
+        if (
+            empty($renewal->idempresa)
+            || ($cycle->service_renewal_id && (int)$cycle->service_renewal_id !== (int)$renewal->id)
+        ) {
+            return null;
+        }
+
         if (!empty($cycle->quote_id)) {
             return $cycle->getQuote();
         }
@@ -74,17 +82,17 @@ final class QuoteGenerator
         new $lineClass();
 
         $db = new DataBase();
-        $db->beginTransaction();
+        $ownTransaction = !$db->inTransaction();
+        if ($ownTransaction && !$db->beginTransaction()) {
+            return null;
+        }
 
         try {
-            // serializa la generación por ciclo: bloquea la fila del ciclo y
-            // vuelve a leer quote_id bajo el lock. La comprobación previa fuera
-            // de la transacción es solo un atajo; la que garantiza que no haya
-            // dos presupuestos para el mismo ciclo es esta, porque sin ella dos
-            // procesos en paralelo crearían cada uno el suyo y quedaría uno
-            // huérfano
+            // Recheck the link under lock. SQLite serializes writers without FOR UPDATE.
             $rows = $db->select(
-                'SELECT quote_id FROM service_renewal_cycles WHERE id = ' . (int)$cycle->id . ' FOR UPDATE'
+                'SELECT quote_id FROM service_renewal_cycles WHERE id = ' . (int)$cycle->id
+                . ' AND service_renewal_id = ' . (int)$renewal->id
+                . ('sqlite' === $db->type() ? '' : ' FOR UPDATE')
             );
             if (empty($rows)) {
                 throw new \RuntimeException('Cycle not found');
@@ -92,7 +100,9 @@ final class QuoteGenerator
 
             if (!empty($rows[0]['quote_id'])) {
                 // otro proceso ganó la carrera: devolvemos su presupuesto
-                $db->commit();
+                if ($ownTransaction && !$db->commit()) {
+                    throw new \RuntimeException('Could not commit the cycle check');
+                }
                 $cycle->reload();
 
                 return $cycle->getQuote();
@@ -103,16 +113,7 @@ final class QuoteGenerator
                 throw new \RuntimeException('Could not assign the customer to the quote');
             }
 
-            // en contexto CLI (cron/tests) los valores predeterminados pueden faltar
-            if (empty($quote->codalmacen)) {
-                $quote->codalmacen = Almacenes::default()->codalmacen;
-            }
-            if (empty($quote->codalmacen)) {
-                foreach (Almacenes::all() as $warehouse) {
-                    $quote->codalmacen = $warehouse->codalmacen;
-                    break;
-                }
-            }
+            $this->applyCompany($quote, (int)$renewal->idempresa);
             if (empty($quote->codserie)) {
                 $quote->codserie = Series::default()->codserie;
             }
@@ -145,10 +146,15 @@ final class QuoteGenerator
                 throw new \RuntimeException('Could not link the quote to the cycle');
             }
 
-            $db->commit();
+            if ($ownTransaction && !$db->commit()) {
+                throw new \RuntimeException('Could not commit the renewal document');
+            }
 
             return $quote;
         } catch (Throwable $exception) {
+            if (!$ownTransaction) {
+                throw $exception;
+            }
             $db->rollback();
 
             // recargamos el ciclo para descartar cambios revertidos y registramos el error
@@ -159,9 +165,43 @@ final class QuoteGenerator
         }
     }
 
-    /**
-     * Descripción de la línea: identificador y periodo cubierto.
-     */
+    private function applyCompany(SalesDocument $document, int $company): void
+    {
+        $warehouse = null;
+        foreach (Almacenes::all() as $item) {
+            if ($item->activo && (int)$item->idempresa === $company) {
+                $warehouse ??= $item;
+                if ($item->codalmacen === $document->codalmacen) {
+                    $warehouse = $item;
+                    break;
+                }
+            }
+        }
+
+        if (
+            null === $warehouse || !$document->setWarehouse($warehouse->codalmacen)
+            || !$document->setDate($document->fecha, $document->hora) || (int)$document->idempresa !== $company
+        ) {
+            throw new \RuntimeException('No active warehouse or fiscal year for the subscription company');
+        }
+
+        $methods = [];
+        foreach (FormasPago::all() as $method) {
+            if ($method->activa && (int)$method->idempresa === $company) {
+                $methods[] = $method->codpago;
+            }
+        }
+        if (in_array($document->codpago, $methods, true)) {
+            return;
+        }
+
+        $default = FormasPago::default()->codpago;
+        if (count($methods) !== 1 && !in_array($default, $methods, true)) {
+            throw new \RuntimeException('No unambiguous active payment method for the subscription company');
+        }
+        $document->codpago = count($methods) === 1 ? $methods[0] : $default;
+    }
+
     private function buildLineDescription(ServiceRenewal $renewal, ServiceRenewalCycle $cycle): string
     {
         // el periodo cubre desde el vencimiento actual hasta el día anterior al siguiente

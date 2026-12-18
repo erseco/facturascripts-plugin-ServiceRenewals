@@ -21,6 +21,7 @@
 namespace FacturaScripts\Plugins\ServiceRenewals\Controller;
 
 use FacturaScripts\Core\Lib\ExtendedController\EditController;
+use FacturaScripts\Core\Plugins;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Plugins\ServiceRenewals\Lib\QuoteGenerator;
@@ -142,6 +143,13 @@ class EditServiceRenewal extends EditController
         $code = $this->request->request->get('code', $this->request->query->get('code', ''));
         if (empty($code) || false === $renewal->load($code)) {
             Tools::log()->warning('record-not-found');
+            return true;
+        }
+        if (
+            empty($renewal->idempresa)
+            || (Plugins::isEnabled('MultiCompany') && (int)$renewal->idempresa !== (int)$this->user->idempresa)
+        ) {
+            Tools::log()->warning('service-renewal-invalid-company');
             return true;
         }
 

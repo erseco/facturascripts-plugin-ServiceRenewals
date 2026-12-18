@@ -6,6 +6,13 @@ la primera versión publicada es la `1.0` (etiqueta `1.0`).
 
 ## [Unreleased]
 
+- Se guarda la empresa en cada suscripción para generar presupuestos y
+  albaranes, detectar facturas y preparar los avisos de la empresa correcta.
+- Las instalaciones con varias empresas deben asignar sus suscripciones
+  anteriores desde la configuración. El cron omite las pendientes.
+- El panel, las listas y las acciones reconocen la empresa activa cuando
+  se utiliza MultiCompany 1.0. Los perfiles siguen siendo comunes.
+
 ## [1.6] - 2026-10-25
 
 ### Added

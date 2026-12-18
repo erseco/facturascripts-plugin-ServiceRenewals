@@ -22,6 +22,7 @@ namespace FacturaScripts\Test\Plugins;
 
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Dinamic\Model\Cliente;
+use FacturaScripts\Dinamic\Model\Empresa;
 use FacturaScripts\Dinamic\Model\FormaPago;
 use FacturaScripts\Dinamic\Model\Producto;
 use FacturaScripts\Dinamic\Model\Serie;
@@ -41,6 +42,21 @@ use FacturaScripts\Dinamic\Model\Serie;
  */
 trait ServiceRenewalsFixtures
 {
+    protected function makeCompany(): Empresa
+    {
+        $company = new Empresa();
+        $company->nombre = 'Renewals ' . random_int(100000, 999999);
+        $company->nombrecorto = $company->nombre;
+        $company->cifnif = 'B' . random_int(10000000, 99999999);
+        $company->tipoidfiscal = 'CIF';
+        $company->regimeniva = 'General';
+        $company->codpais = 'ESP';
+        $this->assertTrue($company->save());
+        $this->cleanup[] = $company;
+
+        return $company;
+    }
+
     /**
      * Producto de servicio: sin control de stock.
      *

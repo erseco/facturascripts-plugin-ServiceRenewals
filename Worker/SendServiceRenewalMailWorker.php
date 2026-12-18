@@ -58,7 +58,11 @@ class SendServiceRenewalMailWorker extends WorkerClass
         }
 
         try {
-            if ($this->deliver($notification)) {
+            $mail = $this->buildMail($notification);
+            if (!$mail->canSendMail()) {
+                throw new \RuntimeException('Email is not configured. Check the SMTP settings.');
+            }
+            if ($mail->send()) {
                 $this->markSent($notification);
             } else {
                 $this->markFailed($notification, 'NewMail::send() returned false. Check the SMTP configuration.');
@@ -70,13 +74,19 @@ class SendServiceRenewalMailWorker extends WorkerClass
         return $this->done();
     }
 
-    private function deliver(ServiceRenewalNotification $notification): bool
+    private function buildMail(ServiceRenewalNotification $notification): NewMail
     {
         if (empty($notification->recipient)) {
             throw new \RuntimeException('No valid recipient email');
         }
 
+        $cycle = $notification->getCycle();
+        if (!$cycle->canProcess()) {
+            throw new \RuntimeException('Subscription company or matching document not found');
+        }
         $mail = NewMail::create();
+        $mail->empresa = $cycle->getRenewal()->getCompany();
+        $mail->fromName = $mail->empresa->nombrecorto;
 
         $fromEmail = ServiceRenewalsSettings::fromEmail();
         if ('' !== $fromEmail) {
@@ -110,11 +120,7 @@ class SendServiceRenewalMailWorker extends WorkerClass
             }
         }
 
-        if (false === $mail->canSendMail()) {
-            throw new \RuntimeException('Email is not configured. Check the SMTP settings.');
-        }
-
-        return $mail->send();
+        return $mail;
     }
 
     /** Regenera el PDF del presupuesto si la notificación no lo conserva. */

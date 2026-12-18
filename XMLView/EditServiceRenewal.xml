@@ -6,6 +6,11 @@
 <view>
     <columns>
         <group name="service" title="service" icon="fa-solid fa-arrows-rotate" numcolumns="12">
+            <column name="company" numcolumns="4" order="90">
+                <widget type="select" fieldname="idempresa" required="true" readonly="dinamic">
+                    <values source="empresas" fieldcode="idempresa" fieldtitle="nombrecorto"/>
+                </widget>
+            </column>
             <column name="customer" numcolumns="4" order="100">
                 <widget type="autocomplete" fieldname="codcustomer" required="true">
                     <values source="clientes" fieldcode="codcliente" fieldtitle="nombre"/>

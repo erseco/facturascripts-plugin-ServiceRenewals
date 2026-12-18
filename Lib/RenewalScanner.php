@@ -40,7 +40,7 @@ final class RenewalScanner
      */
     public static function isDue(ServiceRenewal $renewal, string $today): bool
     {
-        if (ServiceRenewal::STATUS_ACTIVE !== $renewal->status) {
+        if (empty($renewal->idempresa) || ServiceRenewal::STATUS_ACTIVE !== $renewal->status) {
             return false;
         }
 
