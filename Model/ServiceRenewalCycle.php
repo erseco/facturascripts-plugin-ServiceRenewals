@@ -162,7 +162,7 @@ class ServiceRenewalCycle extends ModelClass
         $class = '\\FacturaScripts\\Dinamic\\Model\\' . $this->documentModel();
         $quote = new $class();
 
-        return $quote->load((string)$this->quote_id) ? $quote : null;
+        return $quote->load((string)$this->quote_id) && $this->ownsDocument($quote) ? $quote : null;
     }
 
     public function getInvoice(): ?FacturaCliente
@@ -173,7 +173,7 @@ class ServiceRenewalCycle extends ModelClass
 
         $invoice = new FacturaCliente();
 
-        return $invoice->load((string)$this->invoice_id) ? $invoice : null;
+        return $invoice->load((string)$this->invoice_id) && $this->ownsDocument($invoice) ? $invoice : null;
     }
 
     /**
@@ -188,7 +188,7 @@ class ServiceRenewalCycle extends ModelClass
     public function resolveInvoice(): ?FacturaCliente
     {
         $invoice = $this->getInvoice();
-        if (null !== $invoice || empty($this->quote_id)) {
+        if (!empty($this->invoice_id) || !$this->getQuote()) {
             return $invoice;
         }
 
@@ -199,7 +199,22 @@ class ServiceRenewalCycle extends ModelClass
 
         $found = new FacturaCliente();
 
-        return $found->load((string)$invoiceId) ? $found : null;
+        return $found->load((string)$invoiceId) && $this->ownsDocument($found) ? $found : null;
+    }
+
+    public function canProcess(): bool
+    {
+        $renewal = $this->getRenewal();
+        return !empty($renewal->id) && !empty($renewal->idempresa)
+            && (empty($this->quote_id) || null !== $this->getQuote())
+            && (empty($this->invoice_id) || null !== $this->getInvoice());
+    }
+
+    private function ownsDocument(SalesDocument $document): bool
+    {
+        $renewal = $this->getRenewal();
+        return !empty($renewal->id) && !empty($renewal->idempresa)
+            && (int)$renewal->idempresa === (int)$document->idempresa;
     }
 
     public function install(): string

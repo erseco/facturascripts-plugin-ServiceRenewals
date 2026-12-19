@@ -12,6 +12,7 @@ use FacturaScripts\Core\Model\WorkEvent;
 use FacturaScripts\Core\Request;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Where;
+use FacturaScripts\Dinamic\Model\User;
 use FacturaScripts\Plugins\ServiceRenewals\Controller\EditServiceRenewal;
 use FacturaScripts\Plugins\ServiceRenewals\Controller\ListServiceRenewal;
 use FacturaScripts\Plugins\ServiceRenewals\Controller\ServiceRenewalsConfig;
@@ -21,6 +22,7 @@ use FacturaScripts\Plugins\ServiceRenewals\Lib\QuoteNotificationSender;
 use FacturaScripts\Plugins\ServiceRenewals\Lib\RenewalCycleService;
 use FacturaScripts\Plugins\ServiceRenewals\Lib\RenewalDateCalculator;
 use FacturaScripts\Plugins\ServiceRenewals\Lib\RenewalProcessor;
+use FacturaScripts\Plugins\ServiceRenewals\Lib\RenewalScanner;
 use FacturaScripts\Plugins\ServiceRenewals\Model\ServiceRenewal;
 use FacturaScripts\Plugins\ServiceRenewals\Model\ServiceRenewalCycle;
 use FacturaScripts\Plugins\ServiceRenewals\Model\ServiceRenewalNotification;
@@ -193,6 +195,66 @@ final class RenewalControllerFlowTest extends TestCase
         $this->invoke($list, 'loadData', 'ListServiceRenewal', $list->views['ListServiceRenewal']);
         $ids = array_map(static fn ($row) => (int)$row->id, $list->views['ListServiceRenewal']->cursor);
         self::assertContains((int)$renewal->id, $ids);
+    }
+
+    public function testLegacySubscriptionsNeedExplicitAssignmentWithMultipleCompanies(): void
+    {
+        $company = $this->makeCompany();
+        $renewal = $this->makeRenewal();
+        $initial = (int)$renewal->idempresa;
+        self::assertNotSame($initial, (int)$company->idempresa);
+        $cycle = (new RenewalCycleService())->getOrCreate($renewal);
+        $this->cleanup[] = $cycle;
+        self::assertTrue(ServiceRenewal::table()->whereEq('id', $renewal->id)->update(['idempresa' => null]));
+        (new Init())->update();
+        $renewal->reload();
+        self::assertNull($renewal->idempresa);
+        self::assertFalse(RenewalScanner::isDue($renewal, '2026-08-01'));
+        self::assertNull((new RenewalCycleService())->getOrCreate($renewal));
+        self::assertNull((new QuoteGenerator())->generate($renewal, $cycle));
+        self::assertFalse((new RenewalCycleService())->applyRenewal($cycle));
+        $renewal->idempresa = $initial;
+        self::assertFalse($renewal->save());
+
+        $page = new class ('ServiceRenewalsConfig') extends ServiceRenewalsConfig {
+            public bool $valid = false;
+
+            protected function validateFormToken(): bool
+            {
+                return $this->valid;
+            }
+        };
+        $page->user = new User();
+        $page->permissions = new ControllerPermissions();
+        $page->permissions->allowUpdate = true;
+        $page->request = new Request(['request' => [
+            'renewal' => (string)$renewal->id,
+            'company' => (string)$company->idempresa,
+        ]]);
+        $original = $_SERVER['REQUEST_METHOD'] ?? null;
+        try {
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $this->invoke($page, 'execPreviousAction', 'assign-company');
+            self::assertNull(ServiceRenewal::find($renewal->id)->idempresa);
+            $page->user->admin = true;
+            $this->invoke($page, 'createViews');
+            $this->invoke($page, 'loadData', 'PendingRenewals', $page->views['PendingRenewals']);
+            self::assertContains((int)$renewal->id, array_map('intval', array_column($page->pending, 'id')));
+            $this->invoke($page, 'execPreviousAction', 'assign-company');
+            self::assertNull(ServiceRenewal::find($renewal->id)->idempresa);
+            $page->valid = true;
+            $this->invoke($page, 'execPreviousAction', 'assign-company');
+            self::assertSame((int)$company->idempresa, (int)ServiceRenewal::find($renewal->id)->idempresa);
+            $page->request = new Request(['request' => ['renewal' => $renewal->id, 'company' => $initial]]);
+            $this->invoke($page, 'execPreviousAction', 'assign-company');
+            self::assertSame((int)$company->idempresa, (int)ServiceRenewal::find($renewal->id)->idempresa);
+        } finally {
+            if (null === $original) {
+                unset($_SERVER['REQUEST_METHOD']);
+            } else {
+                $_SERVER['REQUEST_METHOD'] = $original;
+            }
+        }
     }
 
     public function testEmptyOverridesAreSavedAsNullToInherit(): void

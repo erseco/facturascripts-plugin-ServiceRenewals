@@ -20,6 +20,7 @@
 
 namespace FacturaScripts\Plugins\ServiceRenewals\Controller;
 
+use FacturaScripts\Core\Plugins;
 use FacturaScripts\Core\Template\Controller;
 use FacturaScripts\Core\Where;
 use FacturaScripts\Plugins\ServiceRenewals\Lib\RenewalListDecorator;
@@ -59,59 +60,69 @@ class ServiceRenewalsDashboard extends Controller
         parent::run();
 
         $this->today = date('Y-m-d');
-        $this->loadCards();
-        $this->loadUpcoming();
+        $company = Plugins::isEnabled('MultiCompany')
+            ? Where::eq('idempresa', (int)$this->user->idempresa)
+            : Where::isNotNull('idempresa');
+        $this->loadCards($company);
+        $this->loadUpcoming($company);
 
         $this->view('ServiceRenewalsDashboard.html.twig');
     }
 
-    private function loadCards(): void
+    private function loadCards(Where $company): void
     {
-        $active = Where::eq('status', ServiceRenewal::STATUS_ACTIVE);
+        $renewals = ServiceRenewal::table()->select('id')->where([$company])->sql();
+        $cycles = Where::in('service_renewal_id', $renewals);
+        $cycleIds = ServiceRenewalCycle::table()->select('id')->where([$cycles])->sql();
+        $active = [$company, Where::eq('status', ServiceRenewal::STATUS_ACTIVE)];
         $in7days = date('Y-m-d', strtotime($this->today . ' +7 days'));
         $in30days = date('Y-m-d', strtotime($this->today . ' +30 days'));
 
         $this->cards = [
-            'active' => ServiceRenewal::count([$active]),
-            'expired' => ServiceRenewal::count([$active, Where::lt('expiration_date', $this->today)]),
+            'active' => ServiceRenewal::count($active),
+            'expired' => ServiceRenewal::count([...$active, Where::lt('expiration_date', $this->today)]),
             'expiring7' => ServiceRenewal::count([
-                $active,
+                ...$active,
                 Where::gte('expiration_date', $this->today),
                 Where::lte('expiration_date', $in7days),
             ]),
             'expiring30' => ServiceRenewal::count([
-                $active,
+                ...$active,
                 Where::gte('expiration_date', $this->today),
                 Where::lte('expiration_date', $in30days),
             ]),
             'pendingQuotes' => ServiceRenewalCycle::count([
+                $cycles,
                 Where::in('status', [
                     ServiceRenewalCycle::STATUS_QUOTE_CREATED,
                     ServiceRenewalCycle::STATUS_QUOTE_SENT,
                 ]),
             ]),
             'pendingRenewals' => ServiceRenewalCycle::count([
+                $cycles,
                 Where::eq('status', ServiceRenewalCycle::STATUS_RENEWAL_PENDING),
             ]),
             // ciclos con factura ya detectada que todavía no han avanzado la fecha:
             // «invoiced» (detectada, pendiente de aplicar) y «renewal_pending»
             // (detectada, esperando confirmación manual)
             'invoicedPendingRenewal' => ServiceRenewalCycle::count([
+                $cycles,
                 Where::in('status', [
                     ServiceRenewalCycle::STATUS_INVOICED,
                     ServiceRenewalCycle::STATUS_RENEWAL_PENDING,
                 ]),
             ]),
             'failedEmails' => ServiceRenewalNotification::count([
+                Where::in('cycle_id', $cycleIds),
                 Where::eq('status', ServiceRenewalNotification::STATUS_FAILED),
             ]),
         ];
     }
 
-    private function loadUpcoming(): void
+    private function loadUpcoming(Where $company): void
     {
         $this->upcoming = ServiceRenewal::all(
-            [Where::eq('status', ServiceRenewal::STATUS_ACTIVE)],
+            [$company, Where::eq('status', ServiceRenewal::STATUS_ACTIVE)],
             ['expiration_date' => 'ASC'],
             0,
             10

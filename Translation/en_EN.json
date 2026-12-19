@@ -1,4 +1,8 @@
 {
+    "service-renewals-pending-company": "Subscriptions without a company",
+    "service-renewals-assign-company": "Assign company",
+    "service-renewals-review-company": "Check the company before assigning it. The assignment is permanent and resumes processing the subscription. Existing documents are preserved. Up to 50 pending subscriptions are shown at a time.",
+    "service-renewal-invalid-company": "Choose the company when creating the subscription. It cannot be changed afterwards.",
     "active-subscriptions": "Active subscriptions",
     "amount": "Amount",
     "attempts": "Attempts",

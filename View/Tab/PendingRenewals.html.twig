@@ -1,0 +1,30 @@
+{% if fsc.pending is not empty %}
+    <p class="alert alert-warning">{{ trans('service-renewals-review-company') }}</p>
+    {% for renewal in fsc.pending %}
+        <form method="post" class="row g-2 align-items-center border-bottom py-2">
+            {{ formToken() }}
+            <input type="hidden" name="action" value="assign-company">
+            <input type="hidden" name="activetab" value="PendingRenewals">
+            <input type="hidden" name="renewal" value="{{ renewal.id }}">
+            <div class="col-md-5">
+                <label for="company-{{ renewal.id }}">
+                    <strong>#{{ renewal.id }} · {{ renewal.service_identifier }}</strong><br>
+                    {{ renewal.codcustomer }} · {{ renewal.getCustomer().nombre }} · {{ renewal.expiration_date }}
+                </label>
+            </div>
+            <div class="col-md-4">
+                <select id="company-{{ renewal.id }}" class="form-select" name="company" required>
+                    <option value="">{{ trans('company') }}</option>
+                    {% for company in fsc.companies %}
+                        <option value="{{ company.idempresa }}">{{ company.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary">{{ trans('service-renewals-assign-company') }}</button>
+            </div>
+        </form>
+    {% endfor %}
+{% else %}
+    <p class="alert alert-success">{{ trans('record-updated-correctly') }}</p>
+{% endif %}

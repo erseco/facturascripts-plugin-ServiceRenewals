@@ -95,6 +95,7 @@ final class RenewalRuntimeTest extends TestCase
     {
         $worker = new ProcessServiceRenewalsWorker();
         $event = new WorkEvent();
+        $event->setParams([]);
         $event->value = '1900-01-01';
         try {
             Tools::settingsSet('ServiceRenewals', 'enabled', false);

@@ -1,4 +1,8 @@
 {
+    "service-renewals-pending-company": "Suscripciones sin empresa",
+    "service-renewals-assign-company": "Asignar empresa",
+    "service-renewals-review-company": "Revisa la empresa antes de asignarla. La asignación es definitiva y reactiva la tramitación de la suscripción. Los documentos anteriores se conservan. Se muestran hasta 50 suscripciones pendientes a la vez.",
+    "service-renewal-invalid-company": "Selecciona la empresa al crear la suscripción. Después no se puede cambiar.",
     "active-subscriptions": "Suscripciones activas",
     "amount": "Importe",
     "attempts": "Intentos",

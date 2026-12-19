@@ -5,6 +5,11 @@
 -->
 <view>
     <columns>
+        <column name="company" order="5">
+            <widget type="select" fieldname="idempresa">
+                <values source="empresas" fieldcode="idempresa" fieldtitle="nombrecorto"/>
+            </widget>
+        </column>
         <column name="customer" order="10">
             <widget type="text" fieldname="customer_name"/>
         </column>

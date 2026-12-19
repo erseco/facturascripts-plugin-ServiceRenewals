@@ -78,6 +78,36 @@ El plugin separa tres conceptos (ver `docs/adr/0001`):
    activa **ServiceRenewals**.
 3. Configura el cron si aún no lo has hecho (ver siguiente sección).
 
+## Empresa de cada suscripción
+
+Elige la empresa al dar de alta la suscripción. Una vez guardada se conserva
+para todos sus ciclos. Los perfiles de producto siguen siendo compartidos.
+Si trabajas con MultiCompany 1.0, el selector de empresa también determina
+qué suscripciones aparecen en los listados y en el panel. El plugin funciona
+por sí solo. Con MultiCompany 0.6 no se admite la segunda relación necesaria
+para las notificaciones.
+
+Al actualizar, haz una copia de seguridad e instala la nueva versión desde
+Administración → Plugins para regenerar las clases. Si solo existe una
+empresa, las suscripciones anteriores se asignan a ella. Si hay varias, el
+cron deja las antiguas en espera. Un administrador con permiso de edición
+debe abrir **Administración → Renovaciones de servicios → Suscripciones sin
+empresa**, revisar cliente, identificador y fecha, y elegir el titular de
+cada servicio. La pestaña aparece mientras queden casos pendientes.
+
+Los documentos ya emitidos se conservan. Si alguno pertenece a otra empresa,
+revisa el historial antes de retomar el ciclo. Un documento incompatible no
+se envía ni permite avanzar la fecha. Revisa también los avisos pendientes
+antes de reactivar el cron.
+
+El generador utiliza un almacén activo de la empresa y calcula el ejercicio
+con la fecha del documento. Conserva la forma de pago del cliente si es
+válida para esa empresa. En su defecto utiliza la predeterminada si es
+válida o la única disponible. Si hay varias alternativas sin predeterminada
+válida, revisa la configuración y vuelve a generar el documento. La cuenta
+SMTP y los ajustes de correo siguen siendo comunes. El nombre del remitente
+y la empresa de la plantilla se toman de la suscripción.
+
 ## Configuración del cron
 
 Las automatizaciones (detección de vencimientos, presupuestos, emails y

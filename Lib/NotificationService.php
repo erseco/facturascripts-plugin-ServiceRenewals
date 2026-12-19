@@ -20,7 +20,6 @@
 
 namespace FacturaScripts\Plugins\ServiceRenewals\Lib;
 
-use FacturaScripts\Core\DataSrc\Empresas;
 use FacturaScripts\Core\Model\Base\SalesDocument;
 use FacturaScripts\Core\Tools;
 use FacturaScripts\Core\Validator;
@@ -219,7 +218,7 @@ final class NotificationService
         ?SalesDocument $quote = null
     ): array {
         $customer = $renewal->getCustomer();
-        $company = Empresas::default();
+        $company = $renewal->getCompany();
 
         return [
             'client_name' => (string)($customer->razonsocial ?? '') !== ''

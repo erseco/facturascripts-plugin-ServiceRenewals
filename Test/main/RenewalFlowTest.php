@@ -132,6 +132,38 @@ final class RenewalFlowTest extends TestCase
         $this->assertSame('2027-08-01', RenewalDateCalculator::toIso($renewal->expiration_date));
     }
 
+    public function testCronAndInvoiceDetectionKeepTwoCompaniesSeparate(): void
+    {
+        $company = $this->makeCompany();
+        $first = $this->makeRenewal('2026-08-01', 12, true);
+        $second = $this->makeRenewal('2026-08-01', 12, false, (int)$company->idempresa);
+        $processor = new RenewalProcessor();
+        $processor->process('2026-07-15');
+        $one = $first->getOpenCycle();
+        $two = $second->getOpenCycle();
+        self::assertNotNull($one);
+        self::assertNotNull($two);
+        $this->registerCycleCleanup($one);
+        $this->registerCycleCleanup($two);
+        self::assertSame((int)$first->idempresa, (int)$one->getQuote()->idempresa);
+        self::assertSame((int)$company->idempresa, (int)$two->getQuote()->idempresa);
+        $this->transformQuoteToInvoice($one);
+        $one->reload();
+        self::assertNotEmpty($one->invoice_id);
+        $two->invoice_id = $one->invoice_id;
+        $two->status = ServiceRenewalCycle::STATUS_INVOICED;
+        self::assertNull($two->getInvoice());
+        self::assertFalse((new RenewalCycleService())->applyRenewal($two));
+        self::assertSame(0, $processor->detectAndRenew($two)['renewals_applied']);
+        $second->reload();
+        self::assertSame('2026-08-01', RenewalDateCalculator::toIso($second->expiration_date));
+        $two->reload();
+        $this->transformQuoteToInvoice($two);
+        $two->reload();
+        self::assertSame((int)$company->idempresa, (int)$two->getInvoice()->idempresa);
+        self::assertSame(ServiceRenewalCycle::STATUS_RENEWED, $two->status);
+    }
+
     public function testManualTriggerWaitsForConfirmation(): void
     {
         $renewal = $this->makeRenewal('2026-08-01', 12, true);
@@ -529,12 +561,15 @@ final class RenewalFlowTest extends TestCase
         }
     }
 
-    private function makeRenewal(string $expiration, int $months, bool $manual): ServiceRenewal
+    private function makeRenewal(string $expiration, int $months, bool $manual, ?int $company = null): ServiceRenewal
     {
         $customer = $this->makeCustomer('Flow Test Customer', 'flow@example.com');
         $product = $this->makeServiceProduct('Flow test product', 40.0);
 
         $renewal = new ServiceRenewal();
+        if (null !== $company) {
+            $renewal->idempresa = $company;
+        }
         $renewal->codcustomer = $customer->codcliente;
         $renewal->idproduct = $product->idproducto;
         $renewal->service_identifier = 'flow-' . substr(uniqid('', true), -8) . '.example.com';

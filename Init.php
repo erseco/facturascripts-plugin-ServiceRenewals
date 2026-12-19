@@ -20,10 +20,13 @@
 
 namespace FacturaScripts\Plugins\ServiceRenewals;
 
+use FacturaScripts\Core\Cache;
 use FacturaScripts\Core\Template\InitClass;
 use FacturaScripts\Core\WorkQueue;
+use FacturaScripts\Dinamic\Model\Empresa;
 use FacturaScripts\Dinamic\Model\Settings;
 use FacturaScripts\Plugins\ServiceRenewals\Lib\ServiceRenewalsSettings;
+use FacturaScripts\Plugins\ServiceRenewals\Model\ServiceRenewal;
 
 /**
  * Inicialización del plugin ServiceRenewals.
@@ -60,6 +63,14 @@ class Init extends InitClass
     public function update(): void
     {
         $this->setupSettings();
+
+        // Previous documents used installation defaults and cannot prove ownership.
+        Cache::delete('model-fields-ServiceRenewal');
+        $companies = Empresa::all([], [], 0, 2);
+        $pending = ServiceRenewal::table()->whereNull('idempresa');
+        if (1 === count($companies) && !$pending->update(['idempresa' => $companies[0]->idempresa])) {
+            throw new \RuntimeException('Could not assign the only company to legacy subscriptions');
+        }
     }
 
     public function uninstall(): void

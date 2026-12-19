@@ -20,10 +20,15 @@
 
 namespace FacturaScripts\Test\Plugins;
 
+use FacturaScripts\Core\Base\DataBase;
 use FacturaScripts\Core\DataSrc\Almacenes;
 use FacturaScripts\Core\DataSrc\Empresas;
+use FacturaScripts\Core\DataSrc\FormasPago;
 use FacturaScripts\Core\Where;
+use FacturaScripts\Dinamic\Model\Ejercicio;
+use FacturaScripts\Dinamic\Model\FormaPago;
 use FacturaScripts\Dinamic\Model\PresupuestoCliente;
+use FacturaScripts\Plugins\ServiceRenewals\Lib\NotificationService;
 use FacturaScripts\Plugins\ServiceRenewals\Lib\QuoteGenerator;
 use FacturaScripts\Plugins\ServiceRenewals\Lib\RenewalCycleService;
 use FacturaScripts\Plugins\ServiceRenewals\Model\ServiceRenewal;
@@ -87,6 +92,32 @@ final class QuoteGeneratorTest extends TestCase
         $this->assertNotEmpty($cycle->quote_created_at);
     }
 
+    public function testScheduledDocumentsUseTheSubscriptionCompany(): void
+    {
+        $company = $this->makeCompany();
+        $owner = (int)$company->idempresa;
+        $this->assertNotSame((int)Empresas::default()->idempresa, $owner);
+        foreach (['quote', 'delivery_note'] as $type) {
+            [$renewal, $cycle] = $this->makeRenewalWithCycle($owner);
+            $renewal->document_type = $type;
+            $this->assertTrue($renewal->save());
+            $renewal = ServiceRenewal::find($renewal->id);
+            $document = (new QuoteGenerator())->generate($renewal, $cycle);
+            $this->assertNotNull($document, (string)$cycle->last_error);
+            $this->cleanup[] = $document;
+            $document->reload();
+            $this->assertSame($owner, (int)$document->idempresa);
+            $this->assertSame($owner, (int)Almacenes::get($document->codalmacen)->idempresa);
+            $this->assertSame($owner, (int)FormasPago::get($document->codpago)->idempresa);
+            $this->assertSame($owner, (int)Ejercicio::find($document->codejercicio)->idempresa);
+            $data = (new NotificationService())->buildPlaceholders($renewal, $cycle, $document);
+            $this->assertSame($company->nombre, $data['company_name']);
+            $renewal->idempresa = Empresas::default()->idempresa;
+            $this->assertFalse($renewal->save());
+            $this->assertSame($owner, (int)ServiceRenewal::find($renewal->id)->idempresa);
+        }
+    }
+
     public function testUsesPriceOverrideWhenDefined(): void
     {
         [$renewal, $cycle] = $this->makeRenewalWithCycle();
@@ -99,6 +130,45 @@ final class QuoteGeneratorTest extends TestCase
 
         $lines = $quote->getLines();
         $this->assertEqualsWithDelta(12.34, $lines[0]->pvpunitario, 0.001);
+    }
+
+    public function testAmbiguousPaymentMethodLeavesNoDocument(): void
+    {
+        $company = $this->makeCompany();
+        $method = new FormaPago();
+        $method->codpago = $method->newCode();
+        $method->idempresa = $company->idempresa;
+        $method->activa = true;
+        $method->descripcion = 'Second option';
+        self::assertTrue($method->save());
+        $this->cleanup[] = $method;
+        [$renewal, $cycle] = $this->makeRenewalWithCycle((int)$company->idempresa);
+        $before = PresupuestoCliente::count();
+        self::assertNull((new QuoteGenerator())->generate($renewal, $cycle));
+        $cycle->reload();
+        self::assertSame(ServiceRenewalCycle::STATUS_FAILED, $cycle->status);
+        self::assertStringContainsString('payment method', $cycle->last_error);
+        self::assertNull($cycle->quote_id);
+        self::assertSame($before, PresupuestoCliente::count());
+    }
+
+    public function testCallerCanRollbackTheDocumentAndItsLink(): void
+    {
+        [$renewal, $cycle] = $this->makeRenewalWithCycle();
+        $db = new DataBase();
+        self::assertTrue($db->beginTransaction());
+        try {
+            $quote = (new QuoteGenerator())->generate($renewal, $cycle);
+            self::assertNotNull($quote, (string)$cycle->last_error);
+            self::assertTrue($db->inTransaction());
+        } finally {
+            if ($db->inTransaction()) {
+                $db->rollback();
+            }
+        }
+        self::assertNull(PresupuestoCliente::find($quote->id()));
+        $cycle->reload();
+        self::assertNull($cycle->quote_id);
     }
 
     public function testDoesNotGenerateTwoQuotesForTheSameCycle(): void
@@ -149,12 +219,15 @@ final class QuoteGeneratorTest extends TestCase
     }
 
     /** @return array{0: ServiceRenewal, 1: ServiceRenewalCycle} */
-    private function makeRenewalWithCycle(): array
+    private function makeRenewalWithCycle(?int $company = null): array
     {
         $customer = $this->makeCustomer('Quote Test Customer');
         $product = $this->makeServiceProduct('Quote test product', 25.0);
 
         $renewal = new ServiceRenewal();
+        if (null !== $company) {
+            $renewal->idempresa = $company;
+        }
         $renewal->codcustomer = $customer->codcliente;
         $renewal->idproduct = $product->idproducto;
         $renewal->service_identifier = 'quote-' . substr(uniqid('', true), -8) . '.example.com';

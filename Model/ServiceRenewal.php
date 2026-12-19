@@ -20,7 +20,10 @@
 
 namespace FacturaScripts\Plugins\ServiceRenewals\Model;
 
+use FacturaScripts\Core\DataSrc\Empresas;
+use FacturaScripts\Core\Model\Base\CompanyRelationTrait;
 use FacturaScripts\Core\Model\Base\SalesDocument;
+use FacturaScripts\Core\Session;
 use FacturaScripts\Core\Template\ModelClass;
 use FacturaScripts\Core\Template\ModelTrait;
 use FacturaScripts\Core\Tools;
@@ -44,6 +47,7 @@ use FacturaScripts\Plugins\ServiceRenewals\Lib\ServiceRenewalsSettings;
  */
 class ServiceRenewal extends ModelClass
 {
+    use CompanyRelationTrait;
     use ModelTrait;
 
     public const STATUS_ACTIVE = 'active';
@@ -146,6 +150,7 @@ class ServiceRenewal extends ModelClass
     public function clear(): void
     {
         parent::clear();
+        $this->idempresa = Session::user()->idempresa ?: Empresas::default()->idempresa;
         $this->status = self::STATUS_ACTIVE;
         $this->period_months = 12;
         $this->created_at = Tools::dateTime();
@@ -421,6 +426,14 @@ class ServiceRenewal extends ModelClass
 
     public function test(): bool
     {
+        if (
+            empty($this->idempresa) || !$this->getCompany()->exists()
+            || ($this->getOriginal('id') && (int)$this->getOriginal('idempresa') !== (int)$this->idempresa)
+        ) {
+            Tools::log()->warning('service-renewal-invalid-company');
+            return false;
+        }
+
         $this->title = Tools::noHtml($this->title);
         $this->service_identifier = Tools::noHtml(trim((string)$this->service_identifier));
         $this->provider_name = Tools::noHtml($this->provider_name);

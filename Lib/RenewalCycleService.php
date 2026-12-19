@@ -44,7 +44,7 @@ final class RenewalCycleService
     public function getOrCreate(ServiceRenewal $renewal): ?ServiceRenewalCycle
     {
         $previous = RenewalDateCalculator::toIso($renewal->expiration_date);
-        if (null === $previous || empty($renewal->id)) {
+        if (null === $previous || empty($renewal->id) || empty($renewal->idempresa)) {
             return null;
         }
 
@@ -81,12 +81,15 @@ final class RenewalCycleService
         }
 
         $renewal = $cycle->getRenewal();
-        if (empty($renewal->id)) {
+        if (!$cycle->canProcess()) {
             return false;
         }
 
         $db = new DataBase();
-        $db->beginTransaction();
+        $ownTransaction = !$db->inTransaction();
+        if ($ownTransaction && !$db->beginTransaction()) {
+            return false;
+        }
 
         $renewal->expiration_date = $cycle->next_expiration_date;
         if (ServiceRenewal::STATUS_EXPIRED === $renewal->status) {
@@ -97,12 +100,16 @@ final class RenewalCycleService
         $cycle->renewed_at = Tools::dateTime();
         $cycle->last_error = null;
 
-        if ($renewal->save() && $cycle->save()) {
-            $db->commit();
-            return true;
+        try {
+            if ($renewal->save() && $cycle->save() && (!$ownTransaction || $db->commit())) {
+                return true;
+            }
+        } finally {
+            if ($ownTransaction && $db->inTransaction()) {
+                $db->rollback();
+            }
         }
 
-        $db->rollback();
         Tools::log()->error('service-renewal-renewal-failed', ['%id%' => $cycle->id]);
 
         return false;
