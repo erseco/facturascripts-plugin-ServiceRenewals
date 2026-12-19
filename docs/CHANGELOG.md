@@ -4,7 +4,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 FacturaScripts requiere versiones enteras o con un solo decimal, por lo que
 la primera versión publicada es la `1.0` (etiqueta `1.0`).
 
-## [Unreleased]
+## [1.7] - 2026-12-19
 
 - Se guarda la empresa en cada suscripción para generar presupuestos y
   albaranes, detectar facturas y preparar los avisos de la empresa correcta.
