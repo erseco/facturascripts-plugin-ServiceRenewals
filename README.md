@@ -1,17 +1,18 @@
 # ServiceRenewals para FacturaScripts
 
-[![codecov](https://codecov.io/gh/erseco/facturascripts-plugin-ServiceRenewals/branch/main/graph/badge.svg)](https://codecov.io/gh/erseco/facturascripts-plugin-ServiceRenewals)
+[![Probar en Playground](https://img.shields.io/badge/Playground-Probar%20ahora-007bff)](https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-ServiceRenewals%2Frefs%2Fheads%2Fmain%2Fblueprint.json)
+[![Versión](https://img.shields.io/github/v/release/erseco/facturascripts-plugin-ServiceRenewals?label=versi%C3%B3n)](https://github.com/erseco/facturascripts-plugin-ServiceRenewals/releases/latest)
+[![CI](https://github.com/erseco/facturascripts-plugin-ServiceRenewals/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/erseco/facturascripts-plugin-ServiceRenewals/actions/workflows/ci.yml)
+[![Cobertura](https://codecov.io/gh/erseco/facturascripts-plugin-ServiceRenewals/branch/main/graph/badge.svg)](https://codecov.io/gh/erseco/facturascripts-plugin-ServiceRenewals)
+[![FacturaScripts mínimo](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-ServiceRenewals%2Fmain%2Ffacturascripts.ini&search=min_version%5Cs*%3D%5Cs*(%5B%5Cd.%5D%2B)&replace=%E2%89%A5%20%241&label=FacturaScripts&color=007bff)](https://facturascripts.com)
 
 Plugin para FacturaScripts que gestiona renovaciones de dominios, alojamientos,
 servidores y otros servicios, genera presupuestos y envía avisos automáticos
 antes del vencimiento.
 
-<a href="https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-ServiceRenewals%2Frefs%2Fheads%2Fmain%2Fblueprint.json">
-  <img src="https://raw.githubusercontent.com/erseco/facturascripts-playground/main/ogimage.png" alt="Probar ServiceRenewals en FacturaScripts Playground" width="220">
-</a><br>
-<small><a href="https://erseco.github.io/facturascripts-playground/?blueprint=https%3A%2F%2Fraw.githubusercontent.com%2Ferseco%2Ffacturascripts-plugin-ServiceRenewals%2Frefs%2Fheads%2Fmain%2Fblueprint.json">Probar en FacturaScripts Playground</a></small>
-
-![Listado de renovaciones](.github/screenshot.png)
+<p align="center">
+  <img src=".github/screenshot.png" alt="Listado de renovaciones" width="700">
+</p>
 
 ## El problema que resuelve
 
@@ -45,7 +46,9 @@ convierte en factura, avanza la fecha de vencimiento automáticamente.
   de renovar y enlaza el presupuesto y la factura de cada suscripción.
 - Pestañas de renovaciones en las fichas de cliente y de producto.
 
-![Panel de renovaciones](.github/screenshot-dashboard.png)
+<p align="center">
+  <img src=".github/screenshot-dashboard.png" alt="Panel de renovaciones" width="700">
+</p>
 
 ## Modelo: producto, suscripción y ciclo
 
