@@ -1,8 +1,8 @@
 # AGENTS.md — Instrucciones canónicas para agentes
 
 Este archivo es la fuente canónica de instrucciones para agentes de IA que
-trabajen en este repositorio. `CLAUDE.md`, `GEMINI.md` y
-`.github/copilot-instructions.md` solo remiten aquí.
+trabajen en este repositorio. `CLAUDE.md` y `GEMINI.md` solo lo importan y
+`.github/copilot-instructions.md` solo lo enlaza: lo nuevo se añade aquí.
 
 ## Descripción del proyecto
 
